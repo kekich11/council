@@ -6,6 +6,9 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
+from langchain.agents import create_agent
+from langchain.tools import tool
+
 from pathlib import Path
 from pgvector import Vector
 from pgvector.psycopg import register_vector 
@@ -48,46 +51,21 @@ def embed(text: list[str]) -> list[list[float]]:
     return [embedding.embedding for embedding in response.data]
 
 
-def index_documents():
-    path_texts = [path.read_text() for path in DATA_DOCS_FILES]
-
-    with psycopg.connect(DATABASE_URL) as conn:
-        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
-        conn.execute(f"""
-            CREATE TABLE IF NOT EXISTS chunks (
-                id SERIAL PRIMARY KEY,
-                content TEXT NOT NULL,
-                embedding vector ({EMBEDDING_DIMENSION})
-            )
-        """)
-        register_vector(conn)
-
-        vectors = embed(text=path_texts)
-
-        for text, vector in zip(path_texts, vectors):
-            conn.execute("""
-                INSERT INTO chunks (content, embedding)
-                VALUES (%s, %s)
-            """, (text, Vector(vector)))
 
 
-def search(question: str, top_k: int = 3):
-    with psycopg.connect(DATABASE_URL) as conn:
-        register_vector(conn)
 
-        question_vector = Vector(embed([question])[0]) 
-        return conn.execute(
-            """
-            SELECT id, content, embedding <=> %s AS distance
-            FROM chunks
-            ORDER BY distance
-            LIMIT %s
-            """, (question_vector, top_k)
-        ).fetchall()
 
-def get_context(question: str):
-    chunks = search(question)
-    return [{"id": id, "content": content} for id, content, _ in chunks]
+
+
+@tool
+def search_base(question: str):
+    """
+    Search additional context based form customer question
+    """
+    return get_context(question)
+
+
+
 
 def answer(question: str, llm: ChatOpenAI):
     context = get_context(question)
@@ -111,6 +89,13 @@ def main():
         model=OPENAI_API_MODEL,
         api_key=OPENAI_API_KEY
     )
+    if "agent" in sys.argv:
+        """ReAct: Though -> Action -> Observation (repat if need) -> answer """
+        agent = create_agent(
+            model=llm,
+            system_prompt=SYSTEM_PROMPT + "Before answer use search_base",
+            tools=[search_base]
+        )
 
     while True:
         question = input("Ask question: ") 
@@ -120,6 +105,13 @@ def main():
                 print(f"ID: {id} | Distance: {distance:.4f}")
                 print(content)
                 print("---------------")
+
+        elif "agent" in sys.argv:
+            result = agent.invoke({"messages": [
+                {"role": "user", "content": question}
+            ]})
+            print(result["messages"][-1].text)
+        
         else:
             print(answer(question, llm))
 

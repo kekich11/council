@@ -1,0 +1,22 @@
+from pathlib import Path
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from functools import cache
+
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+class Settings(BaseSettings):
+    openai_api_key: str
+    openai_model: str = "gpt-6-luna"
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: int = 512
+    database_url: str
+
+    model_config = SettingsConfigDict(
+        env_file=BASE_DIR / ".env",
+        case_sensitive=False,
+        extra="ignore"
+    )
+
+
+settings = Settings()
