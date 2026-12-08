@@ -9,6 +9,7 @@ engine = create_engine(settings.database_url)
 SessionLocal = sessionmaker[Session](engine)
 
 
-def get_db() -> Iterator:
-    with SessionLocal as db:
+
+def get_db() -> Iterator[Session]:
+    with SessionLocal() as db:
         yield db
