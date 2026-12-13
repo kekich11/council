@@ -6,8 +6,11 @@ from sqlalchemy.orm import Session
 
 
 
-def answer(db: Session, question: str, llm: ChatOpenAI):
+def answer(db: Session, question: str, llm: ChatPromptTemplate):
     context = get_context(db, question, top_k=3)
+    
+    if not context:
+        return "No data in database"
     prompt = ChatPromptTemplate.from_messages([
         ("system", SYSTEM_PROMPT),
         ("human", "Context: {context}, question: {question}")
