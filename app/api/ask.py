@@ -7,7 +7,7 @@ from app.ai.llm import get_llm
 from app.ai.agent import build_agent
 from app.db.session import get_db
 from app.services.chat import answer
-from app.schemas.ask import ChatRequest, ChatResponse, AgentRequest
+from app.schemas.ask import ChatRequest, ChatResponse, AgentRequest, AgentResponse
 
 
 router = APIRouter()
@@ -31,7 +31,7 @@ def ask(
 def ask_agent(
     payload: AgentRequest,
     llm: Annotated[BaseChatModel, Depends(get_llm)], 
-) -> ChatResponse:
+) -> AgentResponse:
     agent = build_agent(llm)
 
     result = agent.invoke(
@@ -42,4 +42,7 @@ def ask_agent(
             }
         }
     )
-    return ChatResponse(answer=result["messages"])
+    for message in result["messages"]:
+        message.pretty_print() 
+
+    return result["structured_response"]
