@@ -2,7 +2,7 @@ BILLING_ID = 1
 
 
 
-def read_subscription()
+def read_subscription():
     # get user info
     return {
         "status": "active",
