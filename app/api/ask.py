@@ -3,6 +3,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from langchain_core.language_models import BaseChatModel
 from typing import Annotated
 from sqlalchemy.orm import Session
+from langfuse.langchain import CallbackHandler
 
 from app.ai.llm import get_llm
 from app.ai.agent import build_agent
@@ -10,9 +11,12 @@ from app.db.session import get_db
 from app.services.chat import answer, answer_stream
 from app.schemas.ask import ChatRequest, ChatResponse, AgentRequest, AgentResponse, WorkflowResponse
 from app.ai.workflow import build_workflow
+from app.ai.langfuse_service import langfuse_handler
 
 
 router = APIRouter()
+
+
 
 @router.post("/ask")
 def ask(
@@ -41,7 +45,8 @@ def ask_agent(
         config={
             "configurable": {
                 "thread_id": payload.thread_id
-            }
+            },
+            "callbacks": [langfuse_handler]
         }
     )
     for message in result["messages"]:
